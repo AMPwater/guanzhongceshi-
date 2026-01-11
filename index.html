@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fluid Sketch Pro - Pro Control Sidebar</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { margin: 0; background-color: #f0f0f0; color: #1a1a1a; font-family: "PingFang SC", "Microsoft YaHei", sans-serif; overflow: hidden; }
+        
+        /* 侧边栏样式 */
+        #sidebar {
+            position: fixed; left: 0; top: 0; bottom: 0;
+            width: 320px; background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px); border-right: 1px solid #ddd;
+            z-index: 1000; transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            display: flex; flex-direction: column; box-shadow: 10px 0 30px rgba(0,0,0,0.05);
+        }
+        #sidebar.collapsed { transform: translateX(-320px); }
+        
+        /* 切换按钮 */
+        #toggle-btn {
+            position: absolute; right: -40px; top: 20px;
+            width: 40px; height: 40px; background: #000; color: #fff;
+            display: flex; align-items: center; justify-content: center;
+            cursor: pointer; border-radius: 0 4px 4px 0; font-size: 20px;
+        }
+
+        .scroll-area { flex: 1; overflow-y: auto; padding: 20px; }
+        .section-title { font-size: 14px; font-weight: 800; border-left: 4px solid #000; padding-left: 8px; margin: 20px 0 12px 0; text-transform: uppercase; color: #000; }
+        .sub-section-title { font-size: 11px; font-weight: 700; color: #666; margin: 10px 0 6px 0; background: #eee; padding: 2px 6px; border-radius: 2px; }
+
+        /* 控件样式 */
+        .control-group { margin-bottom: 12px; }
+        .label-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+        .label-text { font-size: 12px; font-weight: 600; }
+        .value-badge { font-family: monospace; font-size: 10px; background: #000; color: #fff; padding: 1px 4px; border-radius: 3px; }
+        
+        input[type=range] { width: 100%; accent-color: #000; cursor: pointer; height: 4px; background: #ddd; border-radius: 2px; appearance: none; }
+        input[type=checkbox] { width: 16px; height: 16px; accent-color: #000; cursor: pointer; }
+        
+        .check-row { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 600; margin-bottom: 8px; }
+
+        #canvas-container { 
+            position: fixed; left: 0; top: 0; right: 0; bottom: 0;
+            display: flex; align-items: center; justify-content: center;
+            padding-left: 0; transition: padding-left 0.3s;
+        }
+        #sidebar:not(.collapsed) ~ #canvas-container { padding-left: 320px; }
+        
+        canvas { background: #fff; box-shadow: 0 20px 60px rgba(0,0,0,0.1); border-radius: 4px; }
+    </style>
+</head>
+<body>
+
+    <aside id="sidebar">
+        <div id="toggle-btn">⚙</div>
+        <div class="scroll-area">
+            <h1 class="text-xl font-black mb-4 tracking-tighter">FLUID SKETCH</h1>
+            
+            <!-- 1. 轮廓与全局 -->
+            <div class="section-title">1. 轮廓与全局</div>
+            <div class="check-row">
+                <input type="checkbox" data-prop="face.enabled" checked> 脸部轮廓
+            </div>
+            <div class="check-row">
+                <input type="checkbox" data-prop="body.enabled" checked> 身体线条
+            </div>
+            <div class="control-group">
+                <div class="label-row"><span class="label-text">线条粗细</span><span class="value-badge" id="v-global-weight">2.0</span></div>
+                <input type="range" data-prop="global.weight" min="0.5" max="10" step="0.5" value="2.0">
+            </div>
+            <div class="control-group">
+                <div class="label-row"><span class="label-text">轮廓流速</span><span class="value-badge" id="v-face-speed">0.4</span></div>
+                <input type="range" data-prop="face.speed" min="0" max="3" step="0.1" value="0.4">
+            </div>
+            <div class="control-group">
+                <div class="label-row"><span class="label-text">线条间距</span><span class="value-badge" id="v-face-spacing">80</span></div>
+                <input type="range" data-prop="face.spacing" min="10" max="200" step="5" value="80">
+            </div>
+            <div class="control-group">
+                <div class="label-row"><span class="label-text">线条长度</span><span class="value-badge" id="v-face-arrowLen">40</span></div>
+                <input type="range" data-prop="face.arrowLen" min="5" max="200" step="5" value="40">
+            </div>
+            <div class="control-group">
+                <div class="label-row"><span class="label-text">投影灰度</span><span class="value-badge" id="v-global-shadowOpacity">0.15</span></div>
+                <input type="range" data-prop="global.shadowOpacity" min="0" max="1" step="0.05" value="0.15">
+            </div>
+            <div class="control-group">
+                <div class="label-row"><span class="label-text">投影模糊</span><span class="value-badge" id="v-global-shadowBlur">2.0</span></div>
+                <input type="range" data-prop="global.shadowBlur" min="0" max="20" step="1" value="2">
+            </div>
+            <div class="control-group">
+                <div class="label-row"><span class="label-text">投影角度</span><span class="value-badge" id="v-global-shadowAngle">45</span></div>
+                <input type="range" data-prop="global.shadowAngle" min="0" max="360" step="5" value="45">
+            </div>
+            <div class="control-group">
+                <div class="label-row"><span class="label-text">FPS限制</span><span class="value-badge" id="v-global-fps">24</span></div>
+                <input type="range" data-prop="global.fps" min="1" max="24" step="1" value="24">
+            </div>
+
+            <!-- 2. 眼部设置 -->
+            <div class="section-title">2. 眼部设置</div>
+            <div class="sub-section-title">眼珠</div>
+            <div class="control-group">
+                <div class="label-row"><span class="label-text">眼珠大小</span><span class="value-badge" id="v-eye-pupilSize">3.5</span></div>
+                <input type="range" data-prop="eye.pupilSize" min="0" max="15" step="0.5" value="3.5">
+            </div>
+            <div class="sub-section-title">眼部线条</div>
+            <div class="check-row">
+                <input type="checkbox" data-prop="eye.upEnabled" checked> 上眼线
+            </div>
+            <div class="control-group">
+                <div class="label-row"><span class="label-text">流速</span><span class="value-badge" id="v-eye-upSpeed">1.2</span></div>
+                <input type="range" data-prop="eye.upSpeed" min="0" max="5" step="0.1" value="1.2">
+            </div>
+            <div class="control-group">
+                <div class="label-row"><span class="label-text">长度</span><span class="value-badge" id="v-eye-upLen">30</span></div>
+                <input type="range" data-prop="eye.upLen" min="5" max="150" step="5" value="30">
+            </div>
+            <div class="check-row">
+                <input type="checkbox" data-prop="eye.lowEnabled" checked> 下眼线
+            </div>
+            <div class="control-group">
+                <div class="label-row"><span class="label-text">流速</span><span class="value-badge" id="v-eye-lowSpeed">0.8</span></div>
+                <input type="range" data-prop="eye.lowSpeed" min="0" max="5" step="0.1" value="0.8">
+            </div>
+            <div class="control-group">
+                <div class="label-row"><span class="label-text">长度</span><span class="value-badge" id="v-eye-lowLen">20</span></div>
+                <input type="range" data-prop="eye.lowLen" min="5" max="150" step="5" value="20">
+            </div>
+
+            <!-- 3. 鼻子设置 -->
+            <div class="section-title">3. 鼻子设置</div>
+            <div class="sub-section-title">中轴线</div>
+            <div class="control-group">
+                <div class="label-row"><span class="label-text">中轴长度</span><span class="value-badge" id="v-nose-axisLen">100</span></div>
+                <input type="range" data-prop="nose.axisLen" min="0" max="100" step="5" value="100">
+            </div>
+            <div class="sub-section-title">鼻孔点</div>
+            <div class="control-group">
+                <div class="label-row"><span class="label-text">鼻孔大小</span><span class="value-badge" id="v-nose-nostrilSize">8.0</span></div>
+                <input type="range" data-prop="nose.nostrilSize" min="0" max="30" step="1" value="8">
+            </div>
+
+            <!-- 4. 嘴部设置 -->
+            <div class="section-title">4. 嘴部设置</div>
+            <div class="sub-section-title">全局设置</div>
+            <div class="control-group">
+                <div class="label-row"><span class="label-text">流速</span><span class="value-badge" id="v-mouth-speed">1.0</span></div>
+                <input type="range" data-prop="mouth.speed" min="0" max="5" step="0.1" value="1.0">
+            </div>
+            <div class="control-group">
+                <div class="label-row"><span class="label-text">长度</span><span class="value-badge" id="v-mouth-arrowLen">35</span></div>
+                <input type="range" data-prop="mouth.arrowLen" min="5" max="150" step="5" value="35">
+            </div>
+            <div class="grid grid-cols-2 gap-2 mt-2">
+                <div class="check-row"><input type="checkbox" data-prop="mouth.upPeak" checked> 上唇峰</div>
+                <div class="check-row"><input type="checkbox" data-prop="mouth.upBase" checked> 上唇底</div>
+                <div class="check-row"><input type="checkbox" data-prop="mouth.lowPeak" checked> 下唇线</div>
+                <div class="check-row"><input type="checkbox" data-prop="mouth.lowBase" checked> 下唇底</div>
+            </div>
+
+            <button id="export" class="w-full mt-8 bg-black text-white py-3 rounded-lg font-bold hover:bg-zinc-800 transition-colors">导出 PNG</button>
+            <div class="h-12"></div>
+        </div>
+    </aside>
+
+    <div id="canvas-container">
+        <canvas id="mainCanvas"></canvas>
+    </div>
+
+    <video id="video" class="hidden" autoplay playsinline></video>
+
+    <script type="module">
+        import { FaceLandmarker, PoseLandmarker, FilesetResolver } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.3";
+
+        const canvas = document.getElementById('mainCanvas');
+        const ctx = canvas.getContext('2d');
+        const video = document.getElementById('video');
+        const sidebar = document.getElementById('sidebar');
+        const toggleBtn = document.getElementById('toggle-btn');
+
+        // 详细状态管理
+        const state = {
+            global: { weight: 2.0, shadowOpacity: 0.15, shadowBlur: 2, shadowAngle: 45, fps: 24 },
+            face: { enabled: true, speed: 0.4, spacing: 80, arrowLen: 40, offset: 0 },
+            body: { enabled: true, speed: 0.6, spacing: 100, arrowLen: 50, offset: 0 },
+            eye: { 
+                pupilSize: 3.5, 
+                upEnabled: true, upSpeed: 1.2, upLen: 30, upOffset: 0,
+                lowEnabled: true, lowSpeed: 0.8, lowLen: 20, lowOffset: 0,
+                spacing: 30
+            },
+            nose: { axisLen: 100, nostrilSize: 8.0 },
+            mouth: { 
+                speed: 1.0, arrowLen: 35, offset: 0, spacing: 40,
+                upPeak: true, upBase: true, lowPeak: true, lowBase: true 
+            }
+        };
+
+        // UI 绑定
+        toggleBtn.onclick = () => sidebar.classList.toggle('collapsed');
+        
+        document.querySelectorAll('input').forEach(el => {
+            const [cat, key] = el.dataset.prop.split('.');
+            if (el.type === 'range') {
+                el.oninput = (e) => {
+                    const v = parseFloat(e.target.value);
+                    state[cat][key] = v;
+                    const b = document.getElementById(`v-${cat}-${key}`);
+                    if (b) b.innerText = v;
+                };
+            } else if (el.type === 'checkbox') {
+                el.onchange = (e) => state[cat][key] = e.target.checked;
+            }
+        });
+
+        let faceLandmarker, poseLandmarker;
+        let lastTime = 0;
+
+        async function init() {
+            const vision = await FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.3/wasm");
+            faceLandmarker = await FaceLandmarker.createFromOptions(vision, {
+                baseOptions: { modelAssetPath: "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task", delegate: "GPU" },
+                runningMode: "VIDEO", numFaces: 1
+            });
+            poseLandmarker = await PoseLandmarker.createFromOptions(vision, {
+                baseOptions: { modelAssetPath: "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task", delegate: "GPU" },
+                runningMode: "VIDEO", numPoses: 1
+            });
+
+            const stream = await navigator.mediaDevices.getUserMedia({ video: { width: 1280, height: 720 } });
+            video.srcObject = stream;
+            video.onloadeddata = () => {
+                canvas.width = 1280; canvas.height = 720;
+                requestAnimationFrame(loop);
+            };
+        }
+
+        function loop(now) {
+            const interval = 1000 / state.global.fps;
+            if (now - lastTime >= interval) {
+                lastTime = now;
+                updateOffsets();
+                render();
+            }
+            requestAnimationFrame(loop);
+        }
+
+        function updateOffsets() {
+            state.face.offset += state.face.speed;
+            state.body.offset += state.body.speed;
+            state.eye.upOffset += state.eye.upSpeed;
+            state.eye.lowOffset += state.eye.lowSpeed;
+            state.mouth.offset += state.mouth.speed;
+        }
+
+        function drawWithEffect(drawFn) {
+            // 投影绘制
+            const rad = (state.global.shadowAngle * Math.PI) / 180;
+            const ox = Math.cos(rad) * 4;
+            const oy = Math.sin(rad) * 4;
+            
+            ctx.save();
+            ctx.translate(ox, oy);
+            ctx.filter = `blur(${state.global.shadowBlur}px)`;
+            ctx.strokeStyle = `rgba(0,0,0,${state.global.shadowOpacity})`;
+            ctx.fillStyle = `rgba(0,0,0,${state.global.shadowOpacity})`;
+            drawFn();
+            ctx.restore();
+
+            // 主线条绘制
+            ctx.save();
+            ctx.strokeStyle = '#000';
+            ctx.fillStyle = '#000';
+            ctx.lineWidth = state.global.weight;
+            ctx.lineCap = "round";
+            ctx.lineJoin = "round";
+            drawFn();
+            ctx.restore();
+        }
+
+        function drawFluidLine(landmarks, points, spacing, offset, arrowLen, isArrow = true) {
+            if (!landmarks || !points || points.length < 2) return;
+            const pts = points.map(i => ({ x: landmarks[i].x * canvas.width, y: landmarks[i].y * canvas.height }));
+            
+            drawWithEffect(() => {
+                const segments = [];
+                let totalLen = 0;
+                for (let i = 0; i < pts.length - 1; i++) {
+                    let d = Math.hypot(pts[i+1].x - pts[i].x, pts[i+1].y - pts[i].y);
+                    segments.push({ p1: pts[i], p2: pts[i+1], len: d, start: totalLen });
+                    totalLen += d;
+                }
+
+                const startPos = (offset * 20) % spacing;
+                for (let d = startPos; d < totalLen; d += spacing) {
+                    const head = getPointOnPath(segments, d);
+                    const tail = getPointOnPath(segments, Math.max(0, d - arrowLen));
+                    if (!head || !tail) continue;
+
+                    ctx.beginPath();
+                    ctx.moveTo(tail.x, tail.y);
+                    ctx.lineTo(head.x, head.y);
+                    ctx.stroke();
+
+                    if (isArrow) {
+                        ctx.save();
+                        ctx.translate(head.x, head.y);
+                        ctx.rotate(head.angle);
+                        const hs = state.global.weight * 2.5;
+                        ctx.beginPath();
+                        ctx.moveTo(-hs, -hs * 0.6);
+                        ctx.lineTo(0, 0);
+                        ctx.lineTo(-hs, hs * 0.6);
+                        ctx.stroke();
+                        ctx.restore();
+                    }
+                }
+            });
+        }
+
+        function getPointOnPath(segs, d) {
+            for (let s of segs) {
+                if (d >= s.start && d <= s.start + s.len) {
+                    let t = (d - s.start) / s.len;
+                    return {
+                        x: s.p1.x + (s.p2.x - s.p1.x) * t,
+                        y: s.p1.y + (s.p2.y - s.p1.y) * t,
+                        angle: Math.atan2(s.p2.y - s.p1.y, s.p2.x - s.p1.x)
+                    };
+                }
+            }
+            return null;
+        }
+
+        function render() {
+            ctx.fillStyle = "#fff";
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            const ts = performance.now();
+            const face = faceLandmarker.detectForVideo(video, ts);
+            const pose = poseLandmarker.detectForVideo(video, ts);
+
+            if (face?.faceLandmarks?.[0]) {
+                const f = face.faceLandmarks[0];
+
+                // 1. 轮廓
+                if (state.face.enabled) {
+                    const contourIndices = [10, 338, 297, 332, 284, 251, 389, 356, 454, 323, 361, 288, 397, 365, 379, 378, 400, 377, 152, 148, 176, 149, 150, 136, 172, 58, 132, 93, 234, 127, 162, 21, 54, 103, 67, 109, 10];
+                    drawFluidLine(f, contourIndices, state.face.spacing, state.face.offset, state.face.arrowLen);
+                }
+
+                // 2. 眼睛
+                if (state.eye.pupilSize > 0) {
+                    drawWithEffect(() => {
+                        [473, 468].forEach(i => {
+                            ctx.beginPath();
+                            ctx.arc(f[i].x * canvas.width, f[i].y * canvas.height, state.eye.pupilSize, 0, Math.PI*2);
+                            ctx.fill();
+                        });
+                    });
+                }
+                if (state.eye.upEnabled) {
+                    drawFluidLine(f, [33, 161, 160, 159, 158, 157, 133], state.eye.spacing, state.eye.upOffset, state.eye.upLen);
+                    drawFluidLine(f, [263, 388, 387, 386, 385, 384, 362], state.eye.spacing, state.eye.upOffset, state.eye.upLen);
+                }
+                if (state.eye.lowEnabled) {
+                    drawFluidLine(f, [33, 7, 163, 144, 145, 153, 154, 155, 133], state.eye.spacing, state.eye.lowOffset, state.eye.lowLen);
+                    drawFluidLine(f, [263, 249, 390, 373, 374, 380, 381, 382, 362], state.eye.spacing, state.eye.lowOffset, state.eye.lowLen);
+                }
+
+                // 3. 鼻子
+                if (state.nose.axisLen > 0) {
+                    const noseAxis = [168, 6, 197, 195, 5];
+                    const visiblePoints = noseAxis.slice(0, Math.ceil(state.nose.axisLen / 20));
+                    drawFluidLine(f, visiblePoints, 200, 0, 500, false);
+                }
+                if (state.nose.nostrilSize > 0) {
+                    drawWithEffect(() => {
+                        [458, 238].forEach(i => {
+                            ctx.beginPath();
+                            ctx.arc(f[i].x * canvas.width, f[i].y * canvas.height, state.nose.nostrilSize/2, 0, Math.PI*2);
+                            ctx.fill();
+                        });
+                    });
+                }
+
+                // 4. 嘴巴
+                const m = state.mouth;
+                if(m.upPeak) drawFluidLine(f, [61, 185, 40, 39, 37, 0, 267, 269, 270, 409, 291], m.spacing, m.offset, m.arrowLen);
+                if(m.upBase) drawFluidLine(f, [78, 191, 80, 81, 82, 13, 312, 311, 310, 415, 308], m.spacing, m.offset, m.arrowLen);
+                if(m.lowPeak) drawFluidLine(f, [78, 95, 88, 178, 87, 14, 317, 402, 318, 324, 308], m.spacing, m.offset, m.arrowLen);
+                if(m.lowBase) drawFluidLine(f, [61, 146, 91, 181, 84, 17, 314, 405, 321, 375, 291], m.spacing, m.offset, m.arrowLen);
+            }
+
+            // 身体
+            if (state.body.enabled && pose?.landmarks?.[0]) {
+                const p = pose.landmarks[0];
+                [[11, 13, 15], [12, 14, 16], [11, 12]].forEach(path => {
+                    drawFluidLine(p, path, state.body.spacing, state.body.offset, state.body.arrowLen);
+                });
+            }
+        }
+
+        document.getElementById('export').onclick = () => {
+            const link = document.createElement('a');
+            link.download = `fluid-sketch-${Date.now()}.png`;
+            link.href = canvas.toDataURL();
+            link.click();
+        };
+
+        init();
+    </script>
+</body>
+</html>
